@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1d6b4f">
+<link rel="manifest" href="manifest.json">
+<title>My Salary</title>
+<style>
+  * { box-sizing: border-box; font-family: Arial, sans-serif; }
+  body { margin: 0; background: #f2f5f3; color: #1b1b1b; }
+  .wrap { max-width: 480px; margin: 0 auto; padding: 16px; }
+  h1 { font-size: 22px; margin: 8px 0 16px; }
+  .card { background: #fff; border-radius: 14px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,0.08); }
+  label { font-size: 13px; color: #555; }
+  input { width: 100%; padding: 12px; margin: 6px 0 12px; border: 1px solid #ccd5d0; border-radius: 10px; font-size: 16px; }
+  button { background: #1d6b4f; color: #fff; border: none; border-radius: 10px; padding: 12px 16px; font-size: 16px; width: 100%; }
+  .big { font-size: 30px; font-weight: bold; margin: 4px 0; }
+  .muted { color: #666; font-size: 14px; }
+  .bar { height: 10px; background: #e1e8e4; border-radius: 6px; overflow: hidden; margin-top: 10px; }
+  .fill { height: 100%; background: #1d6b4f; width: 0%; }
+  .item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid #eef1ef; }
+  .item:last-child { border-bottom: none; }
+  .del { background: none; color: #c0392b; width: auto; padding: 4px 10px; font-size: 18px; }
+  .over { color: #c0392b; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>My Salary</h1>
+
+  <div class="card">
+    <label>Monthly salary (so'm)</label>
+    <input id="salary" type="number" inputmode="numeric" placeholder="5000000">
+    <div class="muted">Left to spend</div>
+    <div class="big" id="left">0 so'm</div>
+    <div class="muted" id="spent">Spent: 0 so'm</div>
+    <div class="bar"><div class="fill" id="fill"></div></div>
+  </div>
+
+  <div class="card">
+    <label>What did you spend on?</label>
+    <input id="what" type="text" placeholder="Food, taxi, phone...">
+    <label>How much (so'm)</label>
+    <input id="amount" type="number" inputmode="numeric" placeholder="50000">
+    <button onclick="addExpense()">Add</button>
+  </div>
+
+  <div class="card">
+    <div id="list"></div>
+  </div>
+</div>
+
+<script>
+  var data = JSON.parse(localStorage.getItem('salaryApp') || '{"salary":0,"items":[]}');
+
+  function save() { localStorage.setItem('salaryApp', JSON.stringify(data)); }
+  function fmt(n) { return Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ' ') + " so'm"; }
+
+  function render() {
+    var total = data.items.reduce(function(s, i) { return s + i.amount; }, 0);
+    var left = data.salary - total;
+    var leftEl = document.getElementById('left');
+    leftEl.textContent = fmt(left);
+    leftEl.className = 'big' + (left < 0 ? ' over' : '');
+    document.getElementById('spent').textContent = 'Spent: ' + fmt(total);
+    var pct = data.salary > 0 ? Math.min(100, total / data.salary * 100) : 0;
+    document.getElementById('fill').style.width = pct + '%';
+    document.getElementById('salary').value = data.salary || '';
+    var html = '';
+    if (data.items.length === 0) { html = '<div class="muted">Nothing added yet.</div>'; }
+    data.items.forEach(function(it, idx) {
+      html += '<div class="item"><div>' + it.what + '</div><div>' + fmt(it.amount) + ' <button class="del" onclick="removeItem(' + idx + ')">x</button></div></div>';
+    });
+    document.getElementById('list').innerHTML = html;
+  }
+
+  function addExpense() {
+    var what = document.getElementById('what').value.trim();
+    var amount = parseFloat(document.getElementById('amount').value);
+    if (!what || !amount || amount <= 0) { return; }
+    data.items.unshift({ what: what.replace(/</g, '&lt;'), amount: amount });
+    document.getElementById('what').value = '';
+    document.getElementById('amount').value = '';
+    save(); render();
+  }
+
+  function removeItem(i) { data.items.splice(i, 1); save(); render(); }
+
+  document.getElementById('salary').addEventListener('input', function(e) {
+    data.salary = parseFloat(e.target.value) || 0;
+    save();
+    var total = data.items.reduce(function(s, i) { return s + i.amount; }, 0);
+    var left = data.salary - total;
+    document.getElementById('left').textContent = fmt(left);
+    document.getElementById('left').className = 'big' + (left < 0 ? ' over' : '');
+    document.getElementById('fill').style.width = (data.salary > 0 ? Math.min(100, total / data.salary * 100) : 0) + '%';
+  });
+
+  render();
+
+  if ('serviceWorker' in navigator) { navigator.serviceWorker.register('sw.js'); }
+</script>
+</body>
+</html>
